@@ -49,7 +49,7 @@ BOARDS = [
         "api": "https://prd-community.didisam.com/api/v3/sampage/notice/community",
         "site_slug": "swulsan",
         "keywords": [],
-        "color": 0x9B59B6,
+        "color": 0x2ECC71,
     },
     # 게시판을 더 추가하려면 위 블록을 복사해서 붙여넣으세요.
 ]
@@ -121,10 +121,21 @@ def fetch_didisam(board):
     return posts
 
 
+def get_with_retry(url, tries=3, **kw):
+    """학교 서버가 가끔 해외(GitHub) 접속에 늦게 응답해서 몇 번 다시 시도합니다."""
+    for i in range(tries):
+        try:
+            return requests.get(url, **kw)
+        except requests.exceptions.RequestException:
+            if i == tries - 1:
+                raise
+            time.sleep(10 * (i + 1))
+
+
 def fetch_posts(board):
     if board.get("type") == "didisam":
         return fetch_didisam(board)
-    res = requests.get(board["url"], headers=HEADERS, timeout=20)
+    res = get_with_retry(board["url"], headers=HEADERS, timeout=30)
     res.raise_for_status()
     res.encoding = res.apparent_encoding  # 한글 깨짐 방지
     return parse_posts(res.text, board)
@@ -160,8 +171,16 @@ def main():
         # 연결 확인용: 각 게시판의 최신 글 하나를 테스트로 보냄 (기록은 바꾸지 않음)
         if not webhook:
             raise SystemExit("DISCORD_WEBHOOK_URL Secret이 등록되지 않았어요.")
-        for board in BOARDS:
-            posts = fetch_posts(board)
+        only = os.environ.get("TEST_ONLY", "").strip()
+        targets = [b for b in BOARDS if not only or only.lower() in b["name"].lower()]
+        if not targets:
+            raise SystemExit(f"'{only}'이(가) 들어간 게시판이 없어요.")
+        for board in targets:
+            try:
+                posts = fetch_posts(board)
+            except Exception as e:
+                print(f"[{board['name']}] 불러오기 실패: {e}")
+                continue
             if posts:
                 p = dict(posts[0], title="[연결 테스트] " + posts[0]["title"])
                 send_discord(webhook, board, p)

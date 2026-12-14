@@ -9,6 +9,10 @@ on:
         description: "디스코드 연결 테스트 메시지 보내기"
         type: boolean
         default: false
+      only:
+        description: "테스트할 게시판 이름 일부 (예: ICT). 비우면 전부"
+        type: string
+        default: ""
 
 permissions:
   contents: write          # seen.json 저장용
@@ -29,6 +33,7 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           TEST_MESSAGE: ${{ inputs.test }}
+          TEST_ONLY: ${{ inputs.only }}
         run: python scraper.py
 
       - name: 확인한 글 목록 저장
