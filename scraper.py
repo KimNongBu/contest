@@ -33,6 +33,13 @@ BOARDS = [
         "keywords": [],
         "color": 0xE67E22,
     },
+    {
+        "name": "ICT융합학부 공지",
+        "url": "https://ict.ulsan.ac.kr/ict/5786",
+        "post_pattern": r"action=view.*?[?&]no=(\d+)|[?&]no=(\d+).*?action=view",
+        "keywords": [],
+        "color": 0x2ECC71,
+    },
     # 게시판을 더 추가하려면 위 블록을 복사해서 붙여넣으세요.
 ]
 SEEN_FILE = Path(__file__).parent / "seen.json"
