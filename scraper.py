@@ -40,6 +40,17 @@ BOARDS = [
         "keywords": [],
         "color": 0x2ECC71,
     },
+    {
+        # 이 사이트는 디디쌤 플랫폼이라 HTML 대신 공지 API에서 목록을 받아옵니다.
+        # 플랫폼 내부 주소라 디디쌤 쪽 변경으로 깨질 수 있어요.
+        "name": "SW중심대학사업단 공지",
+        "type": "didisam",
+        "url": "https://sw.ulsan.ac.kr/site/swulsan/notices",
+        "api": "https://prd-community.didisam.com/api/v3/sampage/notice/community",
+        "site_slug": "swulsan",
+        "keywords": [],
+        "color": 0x9B59B6,
+    },
     # 게시판을 더 추가하려면 위 블록을 복사해서 붙여넣으세요.
 ]
 SEEN_FILE = Path(__file__).parent / "seen.json"
@@ -91,7 +102,28 @@ def parse_posts(html, board):
     return [p for p in posts.values() if p["title"]]
 
 
+def fetch_didisam(board):
+    """디디쌤 플랫폼 사이트: 공지 API(JSON)에서 최신 20개를 받아옵니다."""
+    headers = dict(HEADERS, slug=board["site_slug"])
+    res = requests.get(board["api"], headers=headers,
+                       params={"page_num": 0, "page_size": 20}, timeout=30)
+    res.raise_for_status()
+    posts = []
+    for item in res.json()["result"]["data"]:
+        if item.get("is_private"):
+            continue
+        post_id = str(item["notice_id"])
+        posts.append({
+            "id": post_id,
+            "title": " ".join(str(item["title"]).split()),
+            "link": f"{board['url']}/{post_id}",
+        })
+    return posts
+
+
 def fetch_posts(board):
+    if board.get("type") == "didisam":
+        return fetch_didisam(board)
     res = requests.get(board["url"], headers=HEADERS, timeout=20)
     res.raise_for_status()
     res.encoding = res.apparent_encoding  # 한글 깨짐 방지
